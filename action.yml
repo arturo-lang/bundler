@@ -23,6 +23,12 @@ inputs:
             Arturo source (stable, latest, master).
             stable = latest official release, latest = nightly, master = compile from source.
         default: 'stable'
+    ui:
+        description: >-
+            Whether the app uses UI functions (webview, dialogs, clipboard, etc):
+            on Linux & FreeBSD, building it needs GTK & WebKit too.
+            (true, false)
+        default: 'false'
     entry: 
         description: >-
             Entry file for the executable.
@@ -90,6 +96,7 @@ runs:
             token: ${{ inputs.token }}
             os: ${{ env.os }}
             arch: ${{ env.arch }}
+            ui: ${{ inputs.ui }}
             do: ${{ inputs.from == 'master' && 'compile' || 'fetch' }}
             from: ${{ inputs.from == 'master' && 'stable' || inputs.from }}
 
@@ -220,7 +227,7 @@ runs:
 
         - name: Upload Artifact
           if: inputs.release == 'true'
-          uses: actions/upload-artifact@v4
+          uses: actions/upload-artifact@v6
           with:
             name: ${{ env.FILENAME }}
             path: ${{ env.FILENAME }}.zip
