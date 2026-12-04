@@ -30,9 +30,10 @@ jobs:
                 os: [linux, macos, windows]
                 arch: [amd64, arm64]
                 from: [stable, latest]
+                ui: [false]
                 include:
-                    - {os: freebsd, arch: amd64, from: stable}
-                    - {os: freebsd, arch: amd64, from: latest}
+                    - {os: freebsd, arch: amd64, from: stable, ui: false}
+                    - {os: freebsd, arch: amd64, from: latest, ui: false}
 
                     # apps with UI
                     - {os: linux,   arch: amd64, from: latest, ui: true}
@@ -40,7 +41,7 @@ jobs:
                     - {os: windows, arch: amd64, from: latest, ui: true}
                 exclude:
                     # (no Windows arm64 in the current stable release)
-                    - {os: windows, arch: arm64, from: stable}
+                    - {os: windows, arch: arm64, from: stable, ui: false}
         
         defaults:
             run:
