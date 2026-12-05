@@ -67,3 +67,27 @@ jobs:
               run: |
                 cd $GITHUB_WORKSPACE
                 ./${{ matrix.ui && 'testui' || 'testbundle' }}
+
+            - name: Check app
+              if: matrix.ui
+              shell: bash
+              run: |
+                cd $GITHUB_WORKSPACE
+                case "${{ matrix.os }}" in
+                    macos)
+                        plutil -lint testui.app/Contents/Info.plist
+                        codesign -v testui.app
+                        ./testui.app/Contents/MacOS/testui
+                        ;;
+                    windows)
+                        # the PE header's subsystem: 2 = Windows GUI
+                        pe=$(od -An -tu4 -j60 -N4 testui.exe | tr -d ' ')
+                        subsystem=$(od -An -tu1 -j$((pe + 92)) -N1 testui.exe | tr -d ' ')
+                        echo "subsystem: $subsystem"
+                        [ "$subsystem" = "2" ]
+                        ;;
+                    *)
+                        cat testui.AppDir/testui.desktop
+                        ./testui.AppDir/testui
+                        ;;
+                esac
