@@ -52,8 +52,12 @@ Based on the runner and the specified OS/architecture, the action will compile a
 | from | Arturo source to use: `'stable'` (official release), `'latest'` (nightly), `'master'` (compile from source) - defaults to `'stable'` |
 | ui | whether your app uses UI functions (`webview`, `dialog`, `popup`, `clip`...): on Linux & FreeBSD, building it needs GTK & WebKit too - defaults to `'false'` |
 | target | change the name of the final binary (default: `'auto'` = use the same name as the entry script) |
+| app | package it as a proper app: an `.app` bundle on macOS (ad-hoc signed), a GUI executable - no console window - on Windows, and an `.AppDir` folder with a `.desktop` file on Linux & FreeBSD (default: `'auto'` = for apps with UI) |
+| name | the app's name, as the user sees it (default: the binary's name) |
+| identifier | the app's identifier - e.g. the bundle identifier on macOS (default: `io.arturo-lang.<binary name>`) |
+| icon | the app's icon: a `.png` (ideally 1024x1024) - or an `.icns` for macOS (default: none) |
 | version | set version number, to be included in the archive names - in the case of releases, this will be extracted automatically from the release tag (default: `''`) |
-| release | prepare for release: creates a `.zip` archive with the binary (default: `'false'`) |
+| release | prepare for release: creates a `.zip` archive with the binary - or the app (default: `'false'`) |
 
 ### 🔥 How can I release an app?
 

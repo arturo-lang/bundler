@@ -32,7 +32,7 @@ inputs:
     app:
         description: >-
             Package it as a proper app: an .app bundle on macOS, a GUI application
-            (no console window) on Windows & a folder with a .desktop file on Linux/FreeBSD.
+            (no console window) on Windows & an .AppDir folder with a .desktop file on Linux/FreeBSD.
             (auto = for apps with UI, true, false)
         default: 'auto'
     name:
@@ -312,7 +312,8 @@ runs:
                         ;;
                     *)
                         # a folder with the binary, a .desktop file & the icon
-                        DIR="$NAME"
+                        # (as AppImage's AppDir: ready for one)
+                        DIR="$NAME.AppDir"
                         rm -rf "$DIR"
                         mkdir -p "$DIR"
                         cp "$EXEFILE" "$DIR/"
