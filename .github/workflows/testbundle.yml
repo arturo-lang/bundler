@@ -22,18 +22,26 @@ jobs:
         runs-on: ${{ 
             (matrix.os == 'linux')   && (matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest') ||
             (matrix.os == 'macos')   && (matrix.arch == 'arm64' && 'macos-latest' || 'macos-15-intel') ||
-            (matrix.os == 'windows') && 'windows-latest' ||
+            (matrix.os == 'windows') && (matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-latest') ||
             (matrix.os == 'freebsd') && 'ubuntu-latest' ||
                                         'ubuntu-latest' }}
         strategy:
             matrix:
+                os: [linux, macos, windows]
+                arch: [amd64, arm64]
+                # TODO(testbundle) back to `stable` once Arturo 0.11.0 is out
+                #  0.10.0's bundler clones Arturo's master & passes it the
+                #  long-gone `--mode`; so, for now, we test with master instead
+                from: [master, latest]
+                ui: [false]
                 include:
-                    - {os: linux,   arch: amd64}
-                    - {os: linux,   arch: arm64}
-                    - {os: macos,   arch: amd64}
-                    - {os: macos,   arch: arm64}
-                    - {os: windows, arch: amd64}
-                    - {os: freebsd, arch: amd64}
+                    - {os: freebsd, arch: amd64, from: master, ui: false}
+                    - {os: freebsd, arch: amd64, from: latest, ui: false}
+
+                    # apps with UI
+                    - {os: linux,   arch: amd64, from: latest, ui: true}
+                    - {os: macos,   arch: arm64, from: latest, ui: true}
+                    - {os: windows, arch: amd64, from: latest, ui: true}
         
         defaults:
             run:
@@ -50,10 +58,12 @@ jobs:
                 token: ${{ secrets.GITHUB_TOKEN }}
                 os: ${{ matrix.os }}
                 arch: ${{ matrix.arch }}
-                entry: tests/testbundle.art
+                from: ${{ matrix.from }}
+                ui: ${{ matrix.ui && 'true' || 'false' }}
+                entry: ${{ matrix.ui && 'tests/testui.art' || 'tests/testbundle.art' }}
                 version: 1.0.0
 
             - name: Run tests
               run: |
                 cd $GITHUB_WORKSPACE
-                ./testbundle
+                ./${{ matrix.ui && 'testui' || 'testbundle' }}

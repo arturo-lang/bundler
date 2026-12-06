@@ -23,6 +23,12 @@ inputs:
             Arturo source (stable, latest, master).
             stable = latest official release, latest = nightly, master = compile from source.
         default: 'stable'
+    ui:
+        description: >-
+            Whether the app uses UI functions (webview, dialogs, clipboard, etc):
+            on Linux & FreeBSD, building it needs GTK & WebKit too.
+            (true, false)
+        default: 'false'
     entry: 
         description: >-
             Entry file for the executable.
@@ -90,6 +96,7 @@ runs:
             token: ${{ inputs.token }}
             os: ${{ env.os }}
             arch: ${{ env.arch }}
+            ui: ${{ inputs.ui }}
             do: ${{ inputs.from == 'master' && 'compile' || 'fetch' }}
             from: ${{ inputs.from == 'master' && 'stable' || inputs.from }}
 
@@ -114,10 +121,24 @@ runs:
         - name: Install Nim (Windows)
           if: env.os == 'windows'
           run: |
-            mkdir nim
-            curl -L https://nim-lang.org/download/nim-2.4.2_x64.zip -o nim.zip
-            7z x nim.zip -onim
-            rm nim.zip
+            # (when compiling Arturo, setup-arturo has already installed it)
+            if [ ! -d nim/nim-2.4.2 ]; then
+                if [ "${{ env.arch }}" = "arm64" ]; then
+                    nim_url="https://github.com/drkameleon/nim-prebuilts/releases/download/v2.4.2/nim-2.4.2-windows_arm64.zip"
+                else
+                    nim_url="https://nim-lang.org/download/nim-2.4.2_x64.zip"
+                fi
+
+                mkdir -p nim
+                curl -fL "$nim_url" -o nim.zip
+                7z x nim.zip -onim
+                rm nim.zip
+
+                # there's no GCC on Windows/arm64: CLANGARM64 comes with clang
+                if [ "${{ env.arch }}" = "arm64" ]; then
+                    printf '\ncc = clang\n' >> nim/nim-2.4.2/config/nim.cfg
+                fi
+            fi
           shell: msys2 {0}
 
         - name: Install Nim (FreeBSD)
@@ -220,7 +241,7 @@ runs:
 
         - name: Upload Artifact
           if: inputs.release == 'true'
-          uses: actions/upload-artifact@v4
+          uses: actions/upload-artifact@v6
           with:
             name: ${{ env.FILENAME }}
             path: ${{ env.FILENAME }}.zip
