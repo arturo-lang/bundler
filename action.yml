@@ -29,6 +29,26 @@ inputs:
             on Linux & FreeBSD, building it needs GTK & WebKit too.
             (true, false)
         default: 'false'
+    app:
+        description: >-
+            Package it as a proper app: an .app bundle on macOS, a GUI application
+            (no console window) on Windows & an .AppDir folder with a .desktop file on Linux/FreeBSD.
+            (auto = for apps with UI, true, false)
+        default: 'auto'
+    name:
+        description: >-
+            The app's name, as shown to the user (e.g. "My App").
+            Defaults to the name of the binary.
+        default: ''
+    identifier:
+        description: >-
+            The app's identifier (macOS bundle identifier, e.g. com.example.myapp).
+            Defaults to: io.arturo-lang.<binary name>
+        default: ''
+    icon:
+        description: >-
+            The app's icon: a .png (ideally 1024x1024) - or an .icns, for macOS.
+        default: ''
     entry: 
         description: >-
             Entry file for the executable.
@@ -193,15 +213,6 @@ runs:
             
             FILENAME="${EXEFILE}${VERSION}-${OSNAME}-${{ env.arch }}"
             
-            # Create archive with just the binary
-            if [ "${{ inputs.release }}" = "true" ]; then
-                if [ "${{ env.os }}" = "windows" ]; then
-                    7z a $FILENAME.zip ${EXEFILE}.exe
-                else
-                    zip $FILENAME.zip $EXEFILE
-                fi
-            fi
-            
             # Save for later steps
             if [ "${{ env.os }}" = "freebsd" ]; then
                 echo "$FILENAME" > .bundler_filename
@@ -237,6 +248,123 @@ runs:
             echo "FILENAME=$FILENAME" >> $GITHUB_ENV
             echo "EXEFILE=$EXEFILE" >> $GITHUB_ENV
             echo "$GITHUB_WORKSPACE" >> $GITHUB_PATH
+          shell: bash
+
+        - name: Package
+          run: |
+            cd $GITHUB_WORKSPACE
+
+            APP="${{ inputs.app }}"
+            if [ "$APP" = "auto" ]; then
+                APP="${{ inputs.ui }}"
+            fi
+
+            NAME="${{ inputs.name }}"
+            [ -n "$NAME" ] || NAME="$EXEFILE"
+            IDENTIFIER="${{ inputs.identifier }}"
+            [ -n "$IDENTIFIER" ] || IDENTIFIER="io.arturo-lang.$(echo "$EXEFILE" | tr -cd '[:alnum:].-')"
+            ICON="${{ inputs.icon }}"
+            VERSION="${{ inputs.version }}"
+            [ -n "$VERSION" ] || VERSION="1.0.0"
+
+            if [ "$APP" = "true" ]; then
+                case "${{ env.os }}" in
+                    macos)
+                        # Name.app/Contents/{MacOS/binary, Info.plist, Resources/icon.icns}
+                        BUNDLE="$NAME.app"
+                        rm -rf "$BUNDLE"
+                        mkdir -p "$BUNDLE/Contents/MacOS" "$BUNDLE/Contents/Resources"
+                        cp "$EXEFILE" "$BUNDLE/Contents/MacOS/$EXEFILE"
+
+                        ICONENTRY=""
+                        if [ -n "$ICON" ]; then
+                            case "$ICON" in
+                                *.icns)
+                                    cp "$ICON" "$BUNDLE/Contents/Resources/icon.icns"
+                                    ;;
+                                *)
+                                    mkdir icon.iconset
+                                    for size in 16 32 128 256 512; do
+                                        sips -z $size $size "$ICON" --out icon.iconset/icon_${size}x${size}.png > /dev/null
+                                        sips -z $((size*2)) $((size*2)) "$ICON" --out icon.iconset/icon_${size}x${size}@2x.png > /dev/null
+                                    done
+                                    iconutil -c icns icon.iconset -o "$BUNDLE/Contents/Resources/icon.icns"
+                                    rm -rf icon.iconset
+                                    ;;
+                            esac
+                            ICONENTRY="<key>CFBundleIconFile</key><string>icon</string>"
+                        fi
+
+                        cat > "$BUNDLE/Contents/Info.plist" <<PLIST
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            <plist version="1.0">
+            <dict>
+                <key>CFBundleName</key><string>$NAME</string>
+                <key>CFBundleDisplayName</key><string>$NAME</string>
+                <key>CFBundleIdentifier</key><string>$IDENTIFIER</string>
+                <key>CFBundleExecutable</key><string>$EXEFILE</string>
+                <key>CFBundlePackageType</key><string>APPL</string>
+                <key>CFBundleVersion</key><string>$VERSION</string>
+                <key>CFBundleShortVersionString</key><string>$VERSION</string>
+                <key>NSHighResolutionCapable</key><true/>
+                $ICONENTRY
+            </dict>
+            </plist>
+            PLIST
+
+                        # (ad-hoc: unsigned apps don't run at all on Apple Silicon)
+                        codesign --force --deep --sign - "$BUNDLE"
+                        ARCHIVED="$BUNDLE"
+                        ;;
+                    windows)
+                        # a GUI application: no console window along with it
+                        # (the PE header's subsystem: 2 = Windows GUI)
+                        pe=$(od -An -tu4 -j60 -N4 "$EXEFILE.exe" | tr -d ' ')
+                        printf '\x02' | dd of="$EXEFILE.exe" bs=1 seek=$((pe + 92)) conv=notrunc 2> /dev/null
+                        ARCHIVED="$EXEFILE.exe"
+                        ;;
+                    *)
+                        # a folder with the binary, a .desktop file & the icon
+                        # (as AppImage's AppDir: ready for one)
+                        DIR="$NAME.AppDir"
+                        rm -rf "$DIR"
+                        mkdir -p "$DIR"
+                        cp "$EXEFILE" "$DIR/"
+                        ICONLINE=""
+                        if [ -n "$ICON" ]; then
+                            cp "$ICON" "$DIR/$EXEFILE.${ICON##*.}"
+                            ICONLINE="Icon=$EXEFILE"
+                        fi
+                        cat > "$DIR/$EXEFILE.desktop" <<DESKTOP
+            [Desktop Entry]
+            Type=Application
+            Name=$NAME
+            Exec=$EXEFILE
+            $ICONLINE
+            Terminal=false
+            Categories=Utility;
+            DESKTOP
+                        ARCHIVED="$DIR"
+                        ;;
+                esac
+            else
+                if [ "${{ env.os }}" = "windows" ]; then
+                    ARCHIVED="$EXEFILE.exe"
+                else
+                    ARCHIVED="$EXEFILE"
+                fi
+            fi
+
+            if [ "${{ inputs.release }}" = "true" ]; then
+                case "${{ env.os }}" in
+                    windows) 7z a "$FILENAME.zip" "$ARCHIVED" > /dev/null ;;
+                    macos)   ditto -c -k --norsrc --noextattr --keepParent "$ARCHIVED" "$FILENAME.zip" ;;
+                    *)       zip -r "$FILENAME.zip" "$ARCHIVED" > /dev/null ;;
+                esac
+            fi
+
+            echo "APPFILE=$ARCHIVED" >> $GITHUB_ENV
           shell: bash
 
         - name: Upload Artifact
