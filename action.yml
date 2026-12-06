@@ -49,6 +49,13 @@ inputs:
         description: >-
             The app's icon: a .png (ideally 1024x1024) - or an .icns, for macOS.
         default: ''
+    implicit:
+        description: >-
+            What to include in the bundle, even if the code doesn't seem to use it
+            (e.g. for code that's only known at runtime): built-ins & whole modules,
+            capitalized (e.g. 'shuffle, Strings') - or 'true', for everything.
+            (needs Arturo > 0.10.0: from latest or master)
+        default: ''
     entry: 
         description: >-
             Entry file for the executable.
@@ -185,9 +192,17 @@ runs:
                 export PATH="/usr/local/nim/bin:$PATH"
             fi
             
+            # Anything to be included, no matter what?
+            IMPLICIT=""
+            case "${{ inputs.implicit }}" in
+                ""|false) ;;
+                true)     IMPLICIT="--implicit" ;;
+                *)        IMPLICIT="--implicit:$(echo "${{ inputs.implicit }}" | tr -s ', ' ',,')" ;;
+            esac
+
             # Bundle
             if [ "${{ inputs.target }}" = "auto" ]; then
-                arturo --bundle ${{ inputs.entry }}
+                arturo --bundle $IMPLICIT ${{ inputs.entry }}
                 entry="${{ inputs.entry }}"
                 xbase=${entry##*/}
                 EXEFILE=${xbase%.*}
@@ -195,7 +210,7 @@ runs:
                     chmod +x $EXEFILE
                 fi
             else
-                arturo --bundle --as:${{ inputs.target }} ${{ inputs.entry }}
+                arturo --bundle $IMPLICIT --as:${{ inputs.target }} ${{ inputs.entry }}
                 EXEFILE="${{ inputs.target }}"
                 if [ "${{ env.os }}" != "windows" ]; then
                     chmod +x $EXEFILE
