@@ -121,10 +121,24 @@ runs:
         - name: Install Nim (Windows)
           if: env.os == 'windows'
           run: |
-            mkdir nim
-            curl -L https://nim-lang.org/download/nim-2.4.2_x64.zip -o nim.zip
-            7z x nim.zip -onim
-            rm nim.zip
+            # (when compiling Arturo, setup-arturo has already installed it)
+            if [ ! -d nim/nim-2.4.2 ]; then
+                if [ "${{ env.arch }}" = "arm64" ]; then
+                    nim_url="https://github.com/drkameleon/nim-prebuilts/releases/download/v2.4.2/nim-2.4.2-windows_arm64.zip"
+                else
+                    nim_url="https://nim-lang.org/download/nim-2.4.2_x64.zip"
+                fi
+
+                mkdir -p nim
+                curl -fL "$nim_url" -o nim.zip
+                7z x nim.zip -onim
+                rm nim.zip
+
+                # there's no GCC on Windows/arm64: CLANGARM64 comes with clang
+                if [ "${{ env.arch }}" = "arm64" ]; then
+                    printf '\ncc = clang\n' >> nim/nim-2.4.2/config/nim.cfg
+                fi
+            fi
           shell: msys2 {0}
 
         - name: Install Nim (FreeBSD)
