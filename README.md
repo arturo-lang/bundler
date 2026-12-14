@@ -41,6 +41,7 @@ Based on the runner and the specified OS/architecture, the action will compile a
 | macOS | amd64 | macos-15-intel |
 | macOS | arm64 | macos-latest |
 | Windows | amd64 | windows-latest |
+| Windows | arm64 | windows-11-arm |
 | FreeBSD | amd64 | ubuntu-latest |
 
 #### More options
@@ -51,7 +52,7 @@ Based on the runner and the specified OS/architecture, the action will compile a
 | arch | target architecture (amd64, arm64, native) - defaults to `'native'` (auto-detect from runner) |
 | from | Arturo source to use: `'stable'` (official release), `'latest'` (nightly), `'master'` (compile from source) - defaults to `'stable'` |
 | ui | whether your app uses UI functions (`webview`, `dialog`, `popup`, `clip`...): on Linux & FreeBSD, building it needs GTK & WebKit too - defaults to `'false'` |
-| implicit | what to include even if the code doesn't seem to use it - e.g. code that's only known at runtime: built-ins & whole modules, capitalized (e.g. `'shuffle, Strings'`) - or `'true'` for everything; needs Arturo > 0.10.0 (`from: latest` or `master`) - defaults to `''`, just what the code uses |
+| implicit | what to include even if the code doesn't seem to use it - e.g. code that's only known at runtime: built-ins & whole modules, capitalized (e.g. `'shuffle, Strings'`) - or `'true'` for everything; needs Arturo 0.11.0+ - defaults to `''`, just what the code uses |
 | target | change the name of the final binary (default: `'auto'` = use the same name as the entry script) |
 | app | package it as a proper app: an `.app` bundle on macOS (ad-hoc signed), a GUI executable - no console window - on Windows, and an `.AppDir` folder with a `.desktop` file on Linux & FreeBSD (default: `'auto'` = for apps with UI) |
 | name | the app's name, as the user sees it (default: the binary's name) |

@@ -54,7 +54,7 @@ inputs:
             What to include in the bundle, even if the code doesn't seem to use it
             (e.g. for code that's only known at runtime): built-ins & whole modules,
             capitalized (e.g. 'shuffle, Strings') - or 'true', for everything.
-            (needs Arturo > 0.10.0: from latest or master)
+            (needs Arturo 0.11.0+)
         default: ''
     entry: 
         description: >-
