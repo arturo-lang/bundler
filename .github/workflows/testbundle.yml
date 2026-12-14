@@ -29,13 +29,10 @@ jobs:
             matrix:
                 os: [linux, macos, windows]
                 arch: [amd64, arm64]
-                # TODO(testbundle) back to `stable` once Arturo 0.11.0 is out
-                #  0.10.0's bundler clones Arturo's master & passes it the
-                #  long-gone `--mode`; so, for now, we test with master instead
-                from: [master, latest]
+                from: [stable, latest]
                 ui: [false]
                 include:
-                    - {os: freebsd, arch: amd64, from: master, ui: false}
+                    - {os: freebsd, arch: amd64, from: stable, ui: false}
                     - {os: freebsd, arch: amd64, from: latest, ui: false}
 
                     # apps with UI
